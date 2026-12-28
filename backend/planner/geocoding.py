@@ -48,7 +48,7 @@ def _photon(query: str) -> list[dict]:
         "GET",
         f"{settings.PHOTON_URL}/api",
         service="address search",
-        timeout=6,
+        timeout=3,
         retries=0,
         params={"q": query, "lang": "en", "limit": 12, "lat": 39.5, "lon": -98.35, "zoom": 4, "countrycode": COUNTRIES},
     )
