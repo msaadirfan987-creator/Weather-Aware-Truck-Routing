@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 
 from planner.errors import RouteNotFound, UpstreamError
 from planner.geometry import Track, cumulative_miles, decode_polyline6, distance_to_path, haversine
-from planner.routing import detour_point, find_routes
+from planner.routing import backtrack_miles, detour_point, find_routes
 
 from .fakes import curved_line, encode_polyline6, valhalla_trip
 
@@ -78,6 +78,17 @@ class FindRoutesTests(SimpleTestCase):
         replies = [(200, {"trip": trip(0)}), *[(200, {"trip": trip(1, hours=12)})] * 4]
         result, _ = self.find(*replies)
         self.assertEqual(len(result.routes), 1)
+
+    def test_out_and_back_detours_are_rejected(self):
+        # Direct to the middle, 0.6 degrees south on a side road, back up, and on.
+        west, east = curved_line(ORIGIN, (41.0, -93.0), 0), curved_line((41.0, -93.0), DESTINATION, 0)
+        spur = curved_line((41.0, -93.0), (40.4, -93.0), 0)
+        path = np.concatenate([west, spur[1:], spur[::-1][1:], east[1:]])
+        there_and_back = (200, {"trip": valhalla_trip(path, 400, 6)})
+        result, _ = self.find((200, {"trip": trip(0)}), there_and_back, (200, {"trip": trip(0.6)}), there_and_back,
+                              there_and_back)  # fmt: skip
+        self.assertEqual(len(result.routes), 2)
+        self.assertGreater(backtrack_miles(Track(path, cumulative_miles(path), cumulative_miles(path))), 70)
 
     def test_no_route(self):
         with self.assertRaises(RouteNotFound):

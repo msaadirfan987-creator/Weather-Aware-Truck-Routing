@@ -16,7 +16,7 @@ from django.core.cache import cache
 
 from . import http
 from .errors import RouteNotFound, UpstreamError
-from .geometry import Track, cumulative_miles, decode_polyline6, distance_to_path
+from .geometry import EARTH_RADIUS_MILES, Track, cumulative_miles, decode_polyline6, distance_to_path
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +28,7 @@ CAR_TO_TRUCK_TIME = 1.12  # OSRM only knows cars; trucks take longer
 
 DUPLICATE_SHARE = 0.85  # a route that shares more road than this is not an option
 DUPLICATE_DISTANCE_MILES = 1.5
+MAX_BACKTRACK_MILES = 6  # both directions together, so a 3-mile spur is still accepted
 MAX_DETOUR_FACTOR = 1.75  # relative to the fastest route
 DETOUR_OFFSETS = (0.15, -0.15, 0.28, -0.28)  # share of the trip distance, right/left
 MAX_OFFSET_MILES = 180
@@ -94,6 +95,8 @@ def _add_if_distinct(routes: list[RouteOption], candidate: RouteOption) -> None:
             return
         if any(shared_share(candidate.track, route.track) > DUPLICATE_SHARE for route in routes):
             return
+        if backtrack_miles(candidate.track) > MAX_BACKTRACK_MILES:
+            return
     routes.append(candidate)
 
 
@@ -102,6 +105,22 @@ def shared_share(candidate: Track, other: Track) -> float:
     samples, _ = candidate.at_miles(np.linspace(0, candidate.total_miles, 80))
     near = distance_to_path(samples, other.simplified(0.3).points) < DUPLICATE_DISTANCE_MILES
     return float(near.mean())
+
+
+def backtrack_miles(track: Track) -> float:
+    """Miles driven on a road that the same route also uses at another time.
+
+    A detour point on a side road can send the truck out and back on the same highway.
+    Such a route is legal to drive, but nobody would choose it.
+    """
+    step = max(0.5, track.total_miles / 2000)
+    miles = np.arange(0, track.total_miles, step)
+    points, _ = track.at_miles(miles)
+    lat, lon = np.radians(points).T
+    x, y = lon * np.cos(lat.mean()) * EARTH_RADIUS_MILES, lat * EARTH_RADIUS_MILES
+    near = (x[:, None] - x) ** 2 + (y[:, None] - y) ** 2 < (0.6 * step) ** 2
+    later = np.abs(miles[:, None] - miles) > 3 * step
+    return float((near & later).any(axis=1).sum() * step)
 
 
 def detour_point(track: Track, offset: float) -> LatLon:
