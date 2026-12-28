@@ -3,7 +3,6 @@
 import os
 from pathlib import Path
 
-from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
 from django.utils.csp import CSP
 
@@ -22,15 +21,18 @@ def env_list(name: str, default: str = "") -> list[str]:
 # --- Core -------------------------------------------------------------------
 # Secure by default: DEBUG must be switched on explicitly for development.
 DEBUG = env_bool("DJANGO_DEBUG")
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
-if not SECRET_KEY:
-    if not DEBUG:
-        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY (or DJANGO_DEBUG=1 for local development).")
-    SECRET_KEY = get_random_secret_key()
+# Nothing in this app is signed (no sessions, cookies or tokens), so a random key per
+# process is safe. Set DJANGO_SECRET_KEY if you add a feature that signs data.
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or get_random_secret_key()
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 if render_host := os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(render_host)
+ON_VERCEL = env_bool("VERCEL")
+if ON_VERCEL:
+    ALLOWED_HOSTS.append(".vercel.app")
+    if vercel_host := os.environ.get("VERCEL_PROJECT_PRODUCTION_URL"):  # a custom domain, if there is one
+        ALLOWED_HOSTS.append(vercel_host)
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -87,11 +89,12 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"plan": "12/min", "heatmap": "20/min", "geocode": "90/min"},
     # Number of trusted reverse proxies. Without it a client could dodge the rate
     # limit by inventing X-Forwarded-For values.
-    "NUM_PROXIES": int(os.environ.get("TRUSTED_PROXIES", "0")),
+    "NUM_PROXIES": int(os.environ.get("TRUSTED_PROXIES", "1" if ON_VERCEL else "0")),
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 128 * 1024
 
 # --- Security headers -----------------------------------------------------------
+# On Vercel these cover the API, and vercel.json sets the same ones for the web app.
 MAP_TILES_ORIGIN = "https://tiles.openfreemap.org"
 SECURE_CSP = {
     "default-src": [CSP.SELF],

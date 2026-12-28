@@ -37,7 +37,7 @@ def search(query: str) -> dict:
             return {"places": _photon(query), "cities_only": False}
         except UpstreamError:
             cache.set(OUTAGE_KEY, True, OUTAGE_SECONDS)
-    return {"places": cities.search(query, COUNTRIES, MAX_RESULTS), "cities_only": True}
+    return {"places": cities.search(query, MAX_RESULTS), "cities_only": True}
 
 
 def _photon(query: str) -> list[dict]:

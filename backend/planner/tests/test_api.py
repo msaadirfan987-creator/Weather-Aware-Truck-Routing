@@ -1,9 +1,11 @@
 """End-to-end API tests. Only the outgoing HTTP call is replaced."""
 
+import json
 from datetime import timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.cache import cache
 from django.test import SimpleTestCase
 from django.utils import timezone
@@ -204,3 +206,12 @@ class GeocodeApiTests(SimpleTestCase):
 
     def test_short_query(self):
         self.assertEqual(self.client.get("/api/geocode", {"q": "om"}).status_code, 400)
+
+
+class VercelConfigTests(SimpleTestCase):
+    def test_web_app_has_the_same_security_policy_as_the_api(self):
+        config = json.loads((settings.BASE_DIR.parent / "vercel.json").read_text())
+        headers = {item["key"]: item["value"] for item in config["services"]["web"]["headers"][0]["headers"]}
+        response = self.client.get("/api/health")
+        for name, value in headers.items():
+            self.assertEqual(response[name], value, name)

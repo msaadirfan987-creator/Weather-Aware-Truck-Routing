@@ -115,28 +115,34 @@ slider time**. They agree where the truck icon is.
 ## Security
 
 - **Input:** every field is validated (type, range, length, finite numbers) before any other work.
-- **Rate limits** per client and endpoint, which also protect the free upstream APIs.
+- **Rate limits** per client and endpoint, which also protect the free upstream APIs. On Vercel each
+  function instance counts on its own, unless `REDIS_URL` gives them a shared cache.
 - **Upstream calls** go to fixed hosts, with timeouts and without redirects. Users can't choose a URL.
 - **Errors** shown to users never contain internal details.
 - **Headers:** strict Content-Security-Policy, HSTS, no framing, no MIME sniffing.
-- **Secrets:** the server refuses to start in production without `DJANGO_SECRET_KEY`. `DEBUG` is off
-  unless switched on.
+- **Secrets:** there are none to leak. No upstream service needs a key, and the app signs nothing, so
+  Django's secret key is random for each process. `DEBUG` is off unless switched on.
 - **Privacy:** no accounts, cookies or database. The container runs as a non-root user.
 
-`TRUSTED_PROXIES` must equal the number of reverse proxies in front of the app. If it is too low, all
+`TRUSTED_PROXIES` is set automatically on Vercel. Elsewhere it must equal the number of reverse proxies in front of the app. If it is too low, all
 users share one rate limit. If it is too high, a client can evade the limit. The value 3 for Render
 comes from [a user report](https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981),
 not from Render's documentation.
 
 ## Deploy
 
-The `Dockerfile` builds everything into one service. On [Render](https://render.com): **New →
-Blueprint**, choose this repository, **Apply**. `render.yaml` contains all settings.
+**Vercel** (web app and API in one project): open
+[the import page](https://vercel.com/new/import?s=https://github.com/msaadirfan987-creator/Weather-Aware-Truck-Routing),
+keep the Root Directory at the repository root, and press **Deploy**. `vercel.json` defines both
+services and no environment variables are needed. Every push to `main` then deploys by itself.
+
+**Docker, or Render:** the `Dockerfile` builds everything into one container, and `render.yaml` is a
+ready blueprint (**New → Blueprint** in Render).
 
 | Variable | Meaning |
 | --- | --- |
-| `DJANGO_SECRET_KEY` | Required in production |
-| `DJANGO_ALLOWED_HOSTS` | Comma-separated host names. Render's own is added automatically. |
+| `DJANGO_SECRET_KEY` | Optional. Needed once a feature signs data. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated host names. Vercel's and Render's own are added automatically. |
 | `BEHIND_HTTPS_PROXY` | `1` behind a proxy that ends TLS: turns on the HTTPS redirect and HSTS |
 | `TRUSTED_PROXIES` | See Security |
 | `REDIS_URL` | Optional shared cache, needed when you run more than one process |

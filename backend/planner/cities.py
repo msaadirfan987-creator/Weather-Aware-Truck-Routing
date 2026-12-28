@@ -1,11 +1,15 @@
-"""Offline city search, used when the online place search is down."""
+"""Offline city search, used when the online place search is down.
 
+The data has every city in the US, Canada and Mexico with 15,000 people or more, largest
+first. scripts/build_cities.py creates it.
+"""
+
+import json
 import unicodedata
 from functools import lru_cache
+from pathlib import Path
 
-import geonamescache
-
-MIN_POPULATION = 15_000
+DATA_FILE = Path(__file__).parent / "data" / "cities.json"
 
 
 def _normalize(text: str) -> str:
@@ -15,34 +19,19 @@ def _normalize(text: str) -> str:
 
 
 @lru_cache(maxsize=1)
-def _load(countries: tuple[str, ...]) -> list[tuple[str, str, dict]]:
-    """(search text by state name, search text by state code, place), largest city first."""
-    data = geonamescache.GeonamesCache(min_city_population=MIN_POPULATION)
-    states = data.get_us_states()
-    country_names = {code: country["name"] for code, country in data.get_countries().items()}
-    cities = [city for city in data.get_cities().values() if city["countrycode"] in countries]
-    rows = []
-    for city in sorted(cities, key=lambda city: -city["population"]):
-        country = city["countrycode"]
-        code = city["admin1code"] if country == "US" else country
-        # US places are named by state, others by country ("CA" means Canada there).
-        region = states[code]["name"] if country == "US" and code in states else country_names[country]
-        label = f"{city['name']}, {region}"
-        place = {
-            "label": label,
-            "lat": round(city["latitude"], 5),
-            "lon": round(city["longitude"], 5),
-            "timezone": city["timezone"],
-        }
-        rows.append((_normalize(label), _normalize(f"{city['name']} {code}"), place))
-    return rows
+def _load() -> list[tuple[tuple[str, str], dict]]:
+    """Each city with its search texts: name + region ("denver colorado") and name + code ("denver co")."""
+    return [
+        (
+            (_normalize(f"{name} {region}"), _normalize(f"{name} {code}")),
+            {"label": f"{name}, {region}", "lat": lat, "lon": lon, "timezone": timezone},
+        )
+        for name, region, code, lat, lon, timezone in json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    ]
 
 
-def search(query: str, countries: tuple[str, ...], limit: int) -> list[dict]:
+def search(query: str, limit: int) -> list[dict]:
     wanted = _normalize(query)
-    matches = (place for by_name, by_code, place in _load(countries) if _starts(by_name, by_code, wanted))
-    return [place for place, _ in zip(matches, range(limit))]
-
-
-def _starts(by_name: str, by_code: str, wanted: str) -> bool:
-    return bool(wanted) and (by_name.startswith(wanted) or by_code.startswith(wanted))
+    if not wanted:
+        return []
+    return [place for texts, place in _load() if any(text.startswith(wanted) for text in texts)][:limit]

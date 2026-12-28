@@ -8,3 +8,4 @@ dist/
 staticfiles/
 .DS_Store
 *.tsbuildinfo
+.vercel/
