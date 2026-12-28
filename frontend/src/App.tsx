@@ -97,6 +97,16 @@ export function App() {
           focus={focus}
           onSelect={setSelectedId}
         />
+        {!plan && (
+          <aside className="welcome">
+            <h2>Plan a trip to fill this map</h2>
+            <ol>
+              <li>Enter an origin and a destination, or choose a sample trip.</li>
+              <li>Set the departure time and the load weight.</li>
+              <li>Press Compare routes to see three routes, their weather risk and the 48-hour heatmap.</li>
+            </ol>
+          </aside>
+        )}
         {plan && route && (
           <Timeline
             plan={plan}

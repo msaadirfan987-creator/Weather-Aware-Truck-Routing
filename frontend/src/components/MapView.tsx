@@ -18,6 +18,7 @@ import type { Checkpoint, Heatmap, Plan } from '../api';
 import { describeCause, localTime } from '../lib/format';
 import { HeatField, type Metric } from '../lib/heat';
 import { riskStyle } from '../lib/risk';
+import { SimpleMap } from './SimpleMap';
 import { atMile, atSeconds, riskStretches, slicePath } from '../lib/track';
 
 setWorkerUrl(workerUrl);
@@ -52,6 +53,7 @@ export const MapView = memo(function MapView({ plan, heatmap, selectedId, hour, 
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [plain, setPlain] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
   const [field, setField] = useState<{ heat: HeatField; startHour: number } | null>(null);
   const popup = useRef<Popup | null>(null);
   const truck = useRef<Marker | null>(null);
@@ -60,15 +62,21 @@ export const MapView = memo(function MapView({ plan, heatmap, selectedId, hour, 
 
   // Create the map once.
   useEffect(() => {
-    const instance = new MapLibreMap({
-      container: container.current!,
-      style: STYLE_URL,
-      center: [-98.5, 39.6],
-      zoom: 3.6,
-      attributionControl: { compact: true },
-      dragRotate: false,
-      pitchWithRotate: false,
-    });
+    let instance: MapLibreMap;
+    try {
+      instance = new MapLibreMap({
+        container: container.current!,
+        style: STYLE_URL,
+        center: [-98.5, 39.6],
+        zoom: 3.6,
+        attributionControl: { compact: true },
+        dragRotate: false,
+        pitchWithRotate: false,
+      });
+    } catch {
+      setUnsupported(true); // no WebGL2, for example with hardware acceleration off
+      return;
+    }
     instance.touchZoomRotate.disableRotation();
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     instance.addControl(new ScaleControl({ unit: 'imperial' }), 'top-left');
@@ -159,9 +167,10 @@ export const MapView = memo(function MapView({ plan, heatmap, selectedId, hour, 
     if (!map || !plan) return;
     const bounds = new LngLatBounds();
     for (const route of plan.routes) for (const position of route.path.coordinates) bounds.extend(position);
+    map.resize(); // on a phone the map was hidden until now
     const narrow = map.getContainer().clientWidth < 700;
     map.fitBounds(bounds, {
-      padding: { top: 50, left: 40, right: 56, bottom: narrow ? 40 : 200 },
+      padding: { top: 50, left: 40, right: 56, bottom: narrow ? 40 : 235 },
       duration: 900,
     });
   }, [map, plan]);
@@ -229,6 +238,16 @@ export const MapView = memo(function MapView({ plan, heatmap, selectedId, hour, 
     showPopup(map, popup, checkpoint);
   }, [map, focus]);
 
+  if (unsupported) {
+    return (
+      <div className="map-frame">
+        <SimpleMap {...{ plan, heatmap, selectedId, hour, metric, onSelect }} />
+        <p className="map-note">
+          Simple map: this browser has no WebGL2. For the full map, turn on hardware acceleration in its settings.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="map-frame">
       <div ref={container} className="map" role="region" aria-label="Route map" />

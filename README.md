@@ -3,6 +3,8 @@
 A React + Django app that compares three truck routes and recommends the safest one, based on the
 weather the truck will meet at each point, the load weight and the travel time.
 
+**Live app:** https://weather-aware-truck-routing-gray.vercel.app
+
 ## Run it
 
 You need Python 3.12+ and Node 22+. No API keys and no database are needed.
@@ -108,6 +110,9 @@ how bad the weather is. This app draws its own:
   sum per pixel, which is fast enough to animate, and is uploaded to the GPU as one small texture.
 - Values are interpolated first and classified after that, with the thresholds that the server sent.
   Colors therefore always match the risk rules and the load.
+
+In a browser without WebGL2 (for example with hardware acceleration off), the app draws the routes,
+heatmap and truck on a plain canvas instead, without the background map.
 
 The route line shows the risk **at the truck's arrival time**. The heatmap shows the weather **at the
 slider time**. They agree where the truck icon is.
