@@ -55,7 +55,8 @@ def _photon(query: str) -> list[dict]:
     if status != 200:
         raise UpstreamError()
     places, seen = [], set()
-    for feature in data["features"]:
+    # Counties go last: "Pecos, Texas" is the city, not the middle of Pecos County.
+    for feature in sorted(data["features"], key=lambda feature: feature["properties"].get("type") == "county"):
         properties = feature["properties"]
         # Checked here too, in case a server ignores the countrycode parameter.
         if properties.get("countrycode") not in COUNTRIES:
@@ -74,7 +75,10 @@ def _photon(query: str) -> list[dict]:
 
 def _label(properties: dict) -> str:
     street = " ".join(filter(None, [properties.get("housenumber"), properties.get("street")]))
-    parts = [properties.get("name"), street, properties.get("city"), properties.get("state")]
+    name = properties.get("name")
+    if name and properties.get("type") == "county":
+        name += " (county)"
+    parts = [name, street, properties.get("city"), properties.get("state")]
     if properties["countrycode"] != "US":
         parts.append(properties.get("country"))
     return ", ".join(dict.fromkeys(filter(None, parts)))

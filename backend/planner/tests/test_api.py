@@ -180,6 +180,17 @@ class GeocodeApiTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
 
+    def test_a_city_comes_before_the_county_of_the_same_name(self):
+        def feature(kind, lon, lat):
+            properties = {"name": "Pecos", "state": "Texas", "countrycode": "US", "type": kind}
+            return {"properties": properties, "geometry": {"coordinates": [lon, lat]}}
+
+        reply = {"features": [feature("county", -102.8065, 30.7857), feature("city", -103.4932, 31.4229)]}
+        with patch("planner.geocoding.http.request_json", return_value=(200, reply)):
+            places = self.client.get("/api/geocode", {"q": "pecos, tx"}).json()["places"]
+        self.assertEqual([place["label"] for place in places], ["Pecos, Texas", "Pecos (county), Texas"])
+        self.assertEqual(places[0]["lat"], 31.4229)
+
     def test_places(self):
         def feature(name, country, lon, lat):
             return {
