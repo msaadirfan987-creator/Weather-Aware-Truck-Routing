@@ -115,10 +115,12 @@ SECURE_SSL_REDIRECT = env_bool("BEHIND_HTTPS_PROXY")
 SECURE_REDIRECT_EXEMPT = [r"^api/health$"]
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30 if SECURE_SSL_REDIRECT else 0
 
-# --- Upstream services (all keyless) ----------------------------------------------
+# --- Upstream services (no keys needed) ----------------------------------------------
 VALHALLA_URL = os.environ.get("VALHALLA_URL", "https://valhalla1.openstreetmap.de")
 OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com")
+# Only for a paid plan, together with OPEN_METEO_URL=https://customer-api.open-meteo.com
+OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
 PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io")
 
 LOGGING = {

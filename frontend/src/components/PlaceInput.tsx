@@ -41,10 +41,12 @@ export function PlaceInput({ label, placeholder, place, onChange }: Props) {
     const timer = setTimeout(async () => {
       setStatus('Searching…');
       try {
-        const places = await searchPlaces(query, controller.signal);
+        const { places, cities_only } = await searchPlaces(query, controller.signal);
         setSuggestions(places);
         setActive(0);
-        setStatus(places.length ? '' : 'No place found in the US, Canada or Mexico.');
+        if (places.length) setStatus('');
+        else if (cities_only) setStatus('Address search is down. Enter a city, such as "Omaha, NE".');
+        else setStatus('No place found in the US, Canada or Mexico.');
       } catch (error) {
         if (!controller.signal.aborted) {
           setSuggestions([]);

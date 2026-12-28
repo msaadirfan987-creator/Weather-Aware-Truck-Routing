@@ -117,6 +117,7 @@ def _request(cells: list[Cell], first_day: date, last_day: date) -> dict[Cell, H
             "timeformat": "unixtime",
             "start_date": first_day.isoformat(),
             "end_date": last_day.isoformat(),
+            **({"apikey": settings.OPEN_METEO_API_KEY} if settings.OPEN_METEO_API_KEY else {}),
         },
     )
     places = data if isinstance(data, list) else [data]

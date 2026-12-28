@@ -45,16 +45,19 @@ React (form, map, slider) ──► Django API ──► Valhalla    truck route
 | `backend/planner/routing.py` | Valhalla and OSRM clients, and the search for a third route |
 | `backend/planner/weather.py` | Forecast client, batching and cache |
 | `backend/planner/trip.py` | Combines the parts into a plan |
+| `backend/planner/geocoding.py`, `cities.py` | Place search, with an offline city list as a fallback |
 | `backend/planner/heatmap.py` | Weather grid around the routes |
 | `frontend/src/lib/heat.ts` | Heatmap drawing |
 | `frontend/src/components/` | Form, results, map and timeline |
 
 ### Three routes
 
-Valhalla gets the gross weight (load plus a typical 33,000 lb empty truck) and a 65 mph speed limit.
-It returns up to three routes, but often fewer on long trips. In that case the app also asks for
+Valhalla's truck profile gets the gross weight: the load plus a typical 33,000 lb empty truck. It returns up to three routes, but often fewer on long trips. In that case the app also asks for
 routes through a main road left or right of the trip's middle. It drops a route that shares more than
 85% of its road with another one, or that takes more than 1.75 times as long as the fastest.
+
+The public Valhalla server plans up to 1,500 km (about 930 miles). Longer trips use OSRM's car routes
+with 12% more time, and the app says so.
 
 ### Weather at the arrival time
 
@@ -138,14 +141,19 @@ Blueprint**, choose this repository, **Apply**. `render.yaml` contains all setti
 | `TRUSTED_PROXIES` | See Security |
 | `REDIS_URL` | Optional shared cache, needed when you run more than one process |
 | `VALHALLA_URL`, `OSRM_URL`, `OPEN_METEO_URL`, `PHOTON_URL` | Optional own or paid servers |
+| `OPEN_METEO_API_KEY` | For a paid plan, with `OPEN_METEO_URL=https://customer-api.open-meteo.com` |
 
 ## Limits
 
 - The upstream services are free public servers with fair-use rules. Open-Meteo's free tier is for
   non-commercial use. A real fleet product needs paid or self-hosted ones.
+- Open-Meteo counts its free limit (10,000 places a day) **per IP address**. A free host can share its
+  address with other apps that use up the limit. The app then says that the limit is reached. A paid
+  Open-Meteo key (`OPEN_METEO_API_KEY`) or a host with its own IP address solves this.
 - On very long trips, checkpoints share forecasts on a coarser grid to respect the weather API's rate
   limit. The app then shows a notice.
 - Travel times are driving times, without the rest stops that hours-of-service rules require.
 - The app supports a decision. It does not replace official road closures or the driver's judgment.
 
-Data: © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap, Open-Meteo (CC BY 4.0).
+Data: © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap, Open-Meteo (CC BY 4.0),
+GeoNames (CC BY 4.0).

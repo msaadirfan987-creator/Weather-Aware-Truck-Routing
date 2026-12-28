@@ -23,7 +23,8 @@ def request_json(method: str, url: str, *, service: str, timeout: float, retries
             )
             if response.status_code == 429:
                 logger.warning("%s rate limited us", service)
-                raise UpstreamError(f"The {service} service is busy. Please try again in a minute.")
+                when = "tomorrow" if "daily" in response.text.lower() else "in a minute"
+                raise UpstreamError(f"The {service} service has reached its request limit. Please try again {when}.")
             if response.status_code < 500:
                 return response.status_code, response.json()
             logger.warning("%s returned %s (attempt %s)", service, response.status_code, attempt + 1)

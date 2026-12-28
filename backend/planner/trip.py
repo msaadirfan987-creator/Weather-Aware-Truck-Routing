@@ -196,8 +196,8 @@ def _notices(route_set, load_lb: float, routes: Sequence[AnalyzedRoute], grid: f
         notices.append(f"The router found only {len(route_set.routes)} different route option(s) for this trip.")
     if not route_set.truck_profile:
         notices.append(
-            "The truck router is unavailable, so these routes come from a car router with truck-adjusted "
-            "times. Check them for truck restrictions."
+            "The truck router could not plan this trip (its limit is about 930 miles). These routes come from a "
+            "car router with truck-adjusted times, so check them for truck restrictions."
         )
     if load_lb + EMPTY_TRUCK_LB > LEGAL_GROSS_LB:
         notices.append(

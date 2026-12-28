@@ -23,7 +23,7 @@ class GeocodeView(APIView):
 
     def get(self, request):
         query = validated(GeocodeSerializer, request.query_params)["q"]
-        return Response({"places": geocoding.search(query)})
+        return Response(geocoding.search(query))
 
 
 class PlanView(APIView):

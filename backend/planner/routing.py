@@ -24,7 +24,6 @@ ROUTE_COUNT = 3
 KM_PER_MILE = 1.609344
 TONNES_PER_LB = 0.000453592
 EMPTY_TRUCK_LB = 33_000  # typical tractor with an empty 53 ft trailer
-TRUCK_TOP_SPEED_KPH = 105  # 65 mph, a common speed limiter setting
 CAR_TO_TRUCK_TIME = 1.12  # OSRM only knows cars; trucks take longer
 
 DUPLICATE_SHARE = 0.85  # a route that shares more road than this is not an option
@@ -127,15 +126,12 @@ def detour_point(track: Track, offset: float) -> LatLon:
 
 def _valhalla(origin: LatLon, destination: LatLon, load_lb: float, via: LatLon | None = None) -> list[RouteOption]:
     locations = [{"lat": origin[0], "lon": origin[1]}, {"lat": destination[0], "lon": destination[1]}]
+    # No "top_speed": Valhalla also uses it to avoid faster roads, so a 65 mph limit
+    # moves the truck from the interstates to slower US highways.
     body = {
         "locations": locations,
         "costing": "truck",
-        "costing_options": {
-            "truck": {
-                "weight": round((load_lb + EMPTY_TRUCK_LB) * TONNES_PER_LB, 2),
-                "top_speed": TRUCK_TOP_SPEED_KPH,
-            }
-        },
+        "costing_options": {"truck": {"weight": round((load_lb + EMPTY_TRUCK_LB) * TONNES_PER_LB, 2)}},
         "units": "miles",
     }
     if via:

@@ -1,4 +1,8 @@
-"""Place search (Photon) and time zones (offline lookup)."""
+"""Place search and time zones.
+
+Photon finds cities and street addresses. When it is down, a built-in city list keeps
+the app usable. Time zones come from an offline lookup.
+"""
 
 from functools import lru_cache
 from zoneinfo import ZoneInfo
@@ -7,11 +11,14 @@ import timezonefinder
 from django.conf import settings
 from django.core.cache import cache
 
-from . import http
+from . import cities, http
+from .errors import UpstreamError
 
 COUNTRIES = ("US", "CA", "MX")
 CACHE_SECONDS = 24 * 60 * 60
 MAX_RESULTS = 6
+OUTAGE_KEY = "geocode:photon-down"
+OUTAGE_SECONDS = 60  # don't make every keystroke wait for a service that is down
 
 
 @lru_cache(maxsize=50_000)
@@ -23,7 +30,17 @@ def zone_at(lat: float, lon: float) -> ZoneInfo:
     return ZoneInfo(_zone_name(round(lat, 2), round(lon, 2)))
 
 
-def search(query: str) -> list[dict]:
+def search(query: str) -> dict:
+    """``cities_only`` tells the browser that street addresses can't be found now."""
+    if not cache.get(OUTAGE_KEY):
+        try:
+            return {"places": _photon(query), "cities_only": False}
+        except UpstreamError:
+            cache.set(OUTAGE_KEY, True, OUTAGE_SECONDS)
+    return {"places": cities.search(query, COUNTRIES, MAX_RESULTS), "cities_only": True}
+
+
+def _photon(query: str) -> list[dict]:
     key = f"geocode:{query.casefold().encode().hex()}"
     if (cached := cache.get(key)) is not None:
         return cached
@@ -31,12 +48,14 @@ def search(query: str) -> list[dict]:
         "GET",
         f"{settings.PHOTON_URL}/api",
         service="address search",
-        timeout=8,
+        timeout=6,
+        retries=0,
         params={"q": query, "lang": "en", "limit": 12, "lat": 39.5, "lon": -98.35, "zoom": 4, "countrycode": COUNTRIES},
     )
-    features = data.get("features", []) if status == 200 else []
+    if status != 200:
+        raise UpstreamError()
     places, seen = [], set()
-    for feature in features:
+    for feature in data["features"]:
         properties = feature["properties"]
         # Checked here too, in case a server ignores the countrycode parameter.
         if properties.get("countrycode") not in COUNTRIES:
@@ -49,8 +68,7 @@ def search(query: str) -> list[dict]:
                 {"label": label, "lat": round(lat, 5), "lon": round(lon, 5), "timezone": zone_at(lat, lon).key}
             )
     places = places[:MAX_RESULTS]
-    if status == 200:
-        cache.set(key, places, CACHE_SECONDS)
+    cache.set(key, places, CACHE_SECONDS)
     return places
 
 

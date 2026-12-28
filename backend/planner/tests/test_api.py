@@ -192,5 +192,15 @@ class GeocodeApiTests(SimpleTestCase):
             places, [{"label": "Omaha, Nebraska", "lat": 41.26, "lon": -95.94, "timezone": "America/Chicago"}]
         )
 
+    def test_city_list_replaces_a_failed_search(self):
+        with patch("planner.http.request_json", side_effect=UpstreamError()) as upstream:
+            for query in ("denver", "Denver, CO", "denver, colorado"):
+                data = self.client.get("/api/geocode", {"q": query}).json()
+                self.assertTrue(data["cities_only"])
+                self.assertEqual(data["places"][0]["label"], "Denver, Colorado")
+            quebec = self.client.get("/api/geocode", {"q": "québec"}).json()["places"][0]
+        self.assertEqual(quebec["label"], "Québec, Canada")
+        self.assertEqual(upstream.call_count, 1)  # the outage is remembered
+
     def test_short_query(self):
         self.assertEqual(self.client.get("/api/geocode", {"q": "om"}).status_code, 400)

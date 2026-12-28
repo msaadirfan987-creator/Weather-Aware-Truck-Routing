@@ -108,7 +108,7 @@ const post = <T>(path: string, body: unknown, signal: AbortSignal) =>
   });
 
 export const searchPlaces = (query: string, signal: AbortSignal) =>
-  call<{ places: Place[] }>(`geocode?q=${encodeURIComponent(query)}`, { signal }).then((body) => body.places);
+  call<{ places: Place[]; cities_only: boolean }>(`geocode?q=${encodeURIComponent(query)}`, { signal });
 
 export const fetchPlan = (request: PlanRequest, signal: AbortSignal) => post<Plan>('plan', request, signal);
 
