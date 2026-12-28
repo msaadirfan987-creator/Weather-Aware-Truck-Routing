@@ -1,0 +1,8 @@
+line-length = 120
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["B905"]
+
+[lint.per-file-ignores]
+"planner/tests/*" = ["S"]
