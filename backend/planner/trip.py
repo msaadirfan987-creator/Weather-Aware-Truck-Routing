@@ -231,8 +231,9 @@ def _serialize(route: AnalyzedRoute, name: str) -> dict:
         "summary": summarize(route),
         "worst_risk": profile.worst,
         "average_risk": round(profile.average, 2),
-        "risk_miles": [round(profile.miles[level], 1) for level in Risk],
-        "unknown_miles": round(profile.unknown_miles, 1),
+        # Two decimals: 62.49 sent as 62.5 would show as 63 on the card but 62 in the reasons.
+        "risk_miles": [round(profile.miles[level], 2) for level in Risk],
+        "unknown_miles": round(profile.unknown_miles, 2),
         # Column arrays keep the payload small for long routes.
         "path": {
             "coordinates": [[round(lon, 5), round(lat, 5)] for lat, lon in display.points.tolist()],
